@@ -52,6 +52,12 @@ async function sql(query) {
 const statuses = await sql("SELECT status, COUNT(*) AS count FROM schedules GROUP BY status ORDER BY status");
 const future = await sql("SELECT id, article_id, version, run_at, status FROM schedules WHERE status='queued' AND datetime(run_at) > datetime('now') ORDER BY datetime(run_at) LIMIT 50");
 const totalFuture = await sql("SELECT COUNT(*) AS count FROM schedules WHERE status='queued' AND datetime(run_at) > datetime('now')");
+
+// Editorial capability inventory: retrieve aggregate counts, never token hashes or plaintext credentials.
+const credentials = await sql("SELECT active, scopes, COUNT(*) AS count FROM agents GROUP BY active, scopes ORDER BY active");
+const approvals = await sql("SELECT status, COUNT(*) AS count FROM editorial_reviews GROUP BY status ORDER BY status");
+const articles = await sql("SELECT COUNT(*) AS count FROM articles");
+
 const n = Number(totalFuture[0]?.count);
 if (!Number.isSafeInteger(n) || n < 0) throw new Error('Could not validate future count');
 
@@ -69,6 +75,9 @@ const report = [
   '- Pages project and editorial Worker: bindings agree',
   '- Future queued schedules: **' + n + '/7 target**',
   '- All schedule statuses: ' + statuses.map(x => String(x.status) + '=' + Number(x.count)).join(', '),
+  '- Articles total: '+Number(articles[0]?.count??0),
+  '- Agent credentials (counts by scopes, no token values): '+credentials.map(x=>'active='+x.active+' scopes='+String(x.scopes).replace(/[^a-zA-Z0-9\[\]", ]/g,'')+' count='+Number(x.count)).join('; '),
+  '- Review statuses: '+approvals.map(x=>String(x.status)+'='+Number(x.count)).join(', '),
   '- Writes to CMS/D1: **none**',
   '- This is a direct D1 read, not proof of authenticated CMS API access.',
   '',
