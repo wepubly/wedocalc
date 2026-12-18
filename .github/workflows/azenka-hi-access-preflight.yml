@@ -17,7 +17,7 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
       CLOUDFLARE_ACCESS_API_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_API_TOKEN }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AZENKA_SECRETS_STORE_TOKEN: ${{ secrets.AZENKA_SECRETS_STORE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
