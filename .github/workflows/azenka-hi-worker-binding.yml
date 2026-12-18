@@ -1,0 +1,59 @@
+name: AZENKA HI — isolated Worker vault binding
+on:
+  push:
+    branches: [work/azenka-hi-worker-binding-20261218]
+    paths: [.github/workflows/azenka-hi-worker-binding.yml]
+permissions:
+  contents: read
+concurrency:
+  group: azenka-hi-worker-vault-binding
+  cancel-in-progress: false
+jobs:
+  deploy-private:
+    name: Bind vault credential to isolated nonpublic Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AZENKA_SECRETS_STORE_TOKEN: ${{ secrets.AZENKA_SECRETS_STORE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify secret exists and generate private Worker config
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          const token=process.env.AZENKA_SECRETS_STORE_TOKEN;
+          const acct=process.env.CLOUDFLARE_ACCOUNT_ID;
+          if(!token||!/^[a-f0-9]{32}$/.test(acct))throw Error('Missing authorized account credentials');
+          async function get(p){
+            const r=await fetch('https://api.cloudflare.com/client/v4'+p,{headers:{Authorization:'Bearer '+token}});
+            const j=await r.json().catch(()=>null);
+            if(!r.ok||!j?.success)throw Error('Account metadata GET failed HTTP '+r.status);
+            return j.result;
+          }
+          const path='/accounts/'+acct+'/secrets_store/stores';
+          const stores=await get(path);
+          if(!Array.isArray(stores)||stores.length!==1||stores[0].name!=='azenka-operations-secrets')throw Error('Unexpected store inventory');
+          const secrets=await get(path+'/'+stores[0].id+'/secrets');
+          const selected=secrets.filter(x=>x.name==='AZENKA_HI_ACCESS_CREDENTIALS');
+          if(selected.length!==1||selected[0].status!=='active'||!selected[0].scopes.includes('workers'))throw Error('Vaulted secret missing/not active/not scoped for workers');
+          writeFileSync('azenka-hi-adapter/wrangler.json',JSON.stringify({
+            name:'azenka-hi-editorial-adapter',
+            main:'./worker.mjs',
+            account_id:acct,
+            compatibility_date:'2026-12-18',
+            workers_dev:false,
+            preview_urls:false,
+            secrets_store_secrets:[{binding:'AZENKA_HI_ACCESS',store_id:stores[0].id,secret_name:'AZENKA_HI_ACCESS_CREDENTIALS'}]
+          },null,2));
+          console.log('Verified active Worker-scoped vault secret and generated private adapter config.');
+          NODE
+      - name: Validate source syntax
+        run: node --check azenka-hi-adapter/worker.mjs
+      - name: Deploy isolated Worker without routes, preview or cron
+        run: npx --yes wrangler@4 deploy --config azenka-hi-adapter/wrangler.json
