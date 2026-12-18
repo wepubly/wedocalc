@@ -6,6 +6,7 @@ const accessToken=process.env.CLOUDFLARE_ACCESS_API_TOKEN;
 const infraToken=process.env.AZENKA_SECRETS_STORE_TOKEN;
 if(!/^[a-f0-9]{32}$/i.test(account??'')) throw Error('Account ID unavailable.');
 if(!accessToken) throw Error('Existing Cloudflare Access API token unavailable.');
+if(!infraToken) throw Error('AZENKA_SECRETS_STORE_TOKEN is not available to this GitHub Actions job. Check repository secret location and name. No secret values were displayed.');
 const base='https://api.cloudflare.com/client/v4';
 async function get(path,token){
   const res=await fetch(base+path,{headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
