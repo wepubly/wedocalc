@@ -1,5 +1,8 @@
 name: Azenka Home Improvement — read-only CMS schedule audit
 on:
+  push:
+    branches: [work/azenka-hi-readonly-schedule-audit-20261218]
+    paths: [.github/workflows/azenka-hi-readonly-schedules.yml]
   workflow_dispatch:
 
 permissions:
