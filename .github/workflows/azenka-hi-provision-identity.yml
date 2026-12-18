@@ -1,0 +1,28 @@
+name: AZENKA HI — provision disabled identity into Secrets Store
+on:
+  push:
+    branches: [work/azenka-hi-service-identity-20261218]
+    paths: [.github/workflows/azenka-hi-provision-identity.yml]
+permissions:
+  contents: read
+concurrency:
+  group: azenka-hi-identity-provision
+  cancel-in-progress: false
+jobs:
+  provision:
+    name: Create disabled identity and encrypted secret
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
+      AZENKA_SECRETS_STORE_TOKEN: ${{ secrets.AZENKA_SECRETS_STORE_TOKEN }}
+      AZENKA_APPROVAL: AZENKA_HI_APPROVED_20261218
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate code syntax
+        run: node --check scripts/azenka-hi-provision-identity.mjs
+      - name: Provision disabled identity into encrypted account store
+        run: node scripts/azenka-hi-provision-identity.mjs
