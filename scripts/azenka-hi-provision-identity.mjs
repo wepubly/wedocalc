@@ -4,7 +4,7 @@
 const acct = process.env.CLOUDFLARE_ACCOUNT_ID;
 const key = process.env.AZENKA_SECRETS_STORE_TOKEN;
 const gate = process.env.AZENKA_APPROVAL;
-const base = 'https://api.cloudflare.com/client/v4/accounts/' + acct;
+const base = '/accounts/' + acct;
 const tokenName = 'AZENKA-HI-Editorial-Service';
 const secretName = 'AZENKA_HI_ACCESS_CREDENTIALS';
 if (!/^[a-f0-9]{32}$/.test(acct || '') || !key || gate !== 'AZENKA_HI_APPROVED_20261218')
