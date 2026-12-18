@@ -60,16 +60,20 @@ jobs:
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           READY=0
           for i in $(seq 1 45); do
-            if curl -sS -o /dev/null --max-time 3 http://127.0.0.1:8787/; then READY=1; break; fi
+            if curl -s -o /dev/null --max-time 3 http://127.0.0.1:8787/; then READY=1; break; fi
             sleep 2
           done
           if [ "$READY" -ne 1 ]; then echo 'REMOTE_PREVIEW_UNAVAILABLE; no CMS changes made'; exit 1; fi
-          curl -sS --max-time 20 -o /dev/null "http://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=0+0+*+*+*"
+          HTTP_STATUS=$(curl -s --max-time 20 -o /dev/null -w "%{http_code}" "http://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=0+0+*+*+*" || true)
+          echo "SCHEDULE_SIMULATION_HTTP_STATUS=$HTTP_STATUS"
           sleep 5
           if grep -q 'AZENKA HI read-only schedule check succeeded; future_queued=' /tmp/azenka-hi-preview.log; then
             grep 'AZENKA HI read-only schedule check succeeded; future_queued=' /tmp/azenka-hi-preview.log | sed -E 's/^.*(AZENKA HI read-only schedule check succeeded; future_queued=[0-9]+).*$/\1/' | tail -1
             echo 'CMS_ACCESS_SMOKE=PASSED' >> "$GITHUB_STEP_SUMMARY"
           else
-            echo 'CMS_ACCESS_SMOKE=NOT_CONFIRMED; inspect secured job context, no credentials logged'
+            echo 'CMS_ACCESS_SMOKE=NOT_CONFIRMED; no CMS changes'
+            for keyword in 'AZENKA HI schedule check failed' 'Could not' 'Error' 'error' 'failed' 'Remote' 'remote' 'scheduled' 'secret' 'unsupported'; do
+              if grep -q "$keyword" /tmp/azenka-hi-preview.log; then echo "PREVIEW_DIAGNOSTIC_FLAG=${keyword// /_}"; fi
+            done
             exit 1
           fi
