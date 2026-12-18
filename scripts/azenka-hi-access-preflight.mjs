@@ -46,4 +46,5 @@ output.push('- Secrets Store count (if readable): '+(secrets.ok&&Array.isArray(s
 output.push('- No Service Token was created, revealed or modified.');
 output.push('- No policies, stores, Workers or CMS data were changed.');
 appendFileSync(process.env.GITHUB_STEP_SUMMARY,output.join('\n')+'\n');
-console.log('Access readiness preflight completed. Matching Access apps: '+matched.length+'; service token metadata readable: '+existingTokens.ok+'; Secrets Store metadata readable: '+secrets.ok+'. Details in private job summary.');
+console.log('Access readiness preflight completed. Matching Access apps: '+matched.length+'; service token metadata readable: '+existingTokens.ok+'; Secrets Store metadata readable: '+secrets.ok+' (HTTP '+secrets.status+').');
+for(const app of matched){ console.log('Matched Access app: '+JSON.stringify({name:app.name,type:app.type,domain:app.domain,destinations:(app.destinations||[]).map(d=>d.uri),decisions:(app.policies||[]).map(p=>p.decision)})); }
