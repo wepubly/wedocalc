@@ -1,0 +1,28 @@
+name: AZENKA HI — path-scoped Service Auth policy
+on:
+  push:
+    branches: [work/azenka-hi-schedules-access-policy-20261218]
+    paths: [.github/workflows/azenka-hi-schedules-access-policy.yml]
+permissions:
+  contents: read
+concurrency:
+  group: azenka-hi-schedules-access-policy
+  cancel-in-progress: false
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
+      CLOUDFLARE_ACCESS_API_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_API_TOKEN }}
+      AZENKA_SECRETS_STORE_TOKEN: ${{ secrets.AZENKA_SECRETS_STORE_TOKEN }}
+      AZENKA_ACCESS_POLICY_APPROVAL: AZENKA_HI_APPROVED_20261218
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify source
+        run: node --check scripts/azenka-hi-configure-schedules-access.mjs
+      - name: Configure strictly scoped Access app
+        run: node scripts/azenka-hi-configure-schedules-access.mjs
