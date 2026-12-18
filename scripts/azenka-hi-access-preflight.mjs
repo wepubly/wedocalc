@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs';
 const account=process.env.CLOUDFLARE_ACCOUNT_ID;
 const accessToken=process.env.CLOUDFLARE_ACCESS_API_TOKEN;
-const infraToken=process.env.CLOUDFLARE_API_TOKEN;
+const infraToken=process.env.AZENKA_SECRETS_STORE_TOKEN;
 if(!/^[a-f0-9]{32}$/i.test(account??'')) throw Error('Account ID unavailable.');
 if(!accessToken) throw Error('Existing Cloudflare Access API token unavailable.');
 const base='https://api.cloudflare.com/client/v4';
@@ -41,7 +41,7 @@ if(existingTokens.ok&&Array.isArray(existingTokens.data)){
   output.push('- Service tokens with Azenka/HI-like name: '+existingTokens.data.filter(t=>/azenka|home.?improvement/i.test(String(t.name))).length);
 }
 const secrets=infraToken?await get('/accounts/'+account+'/secrets_store/stores',infraToken):{ok:false,status:0};
-output.push('- Secrets Store metadata readable using existing infrastructure token: '+(secrets.ok?'yes':'no (HTTP '+secrets.status+')'));
+output.push('- Secrets Store metadata readable using new dedicated provisioner token: '+(secrets.ok?'yes':'no (HTTP '+secrets.status+')'));
 output.push('- Secrets Store count (if readable): '+(secrets.ok&&Array.isArray(secrets.data)?secrets.data.length:'unknown'));
 output.push('- No Service Token was created, revealed or modified.');
 output.push('- No policies, stores, Workers or CMS data were changed.');
