@@ -26,6 +26,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { writeFileSync } from 'node:fs';
+          import { randomBytes } from 'node:crypto';
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
           const token=process.env.AZENKA_SECRETS_STORE_TOKEN;
           if(!token||!/^[a-f0-9]{32}$/.test(account||''))throw Error('Missing account metadata access');
@@ -40,13 +41,16 @@ jobs:
           if(!Array.isArray(stores)||stores.length!==1||stores[0].name!=='azenka-operations-secrets')throw Error('Unexpected vault');
           const entries=await get(path+'/'+stores[0].id+'/secrets');
           if(!entries.some(x=>x.name==='AZENKA_HI_ACCESS_CREDENTIALS'&&x.status==='active'&&x.scopes?.includes('workers')))throw Error('Secret not available to Worker');
+          const nonce=randomBytes(32).toString('hex');
+          writeFileSync('/tmp/azenka-hi-smoke-nonce',nonce,{mode:0o600});
           writeFileSync('azenka-hi-adapter/wrangler.json',JSON.stringify({
            name:'azenka-hi-editorial-adapter',
-           main:'./worker.mjs',
+           main:'./smoke.mjs',
            account_id:account,
            compatibility_date:'2026-12-18',
            workers_dev:false,
            preview_urls:false,
+           vars:{PROBE_NONCE:nonce},
            secrets_store_secrets:[{binding:'AZENKA_HI_ACCESS',store_id:stores[0].id,secret_name:'AZENKA_HI_ACCESS_CREDENTIALS'}]
           },null,2));
           console.log('Temporary preview configuration ready. No credential values read.');
@@ -55,7 +59,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --yes wrangler@4 dev --remote --test-scheduled --config azenka-hi-adapter/wrangler.json --port 8787 --show-interactive-dev-session=false > /tmp/azenka-hi-preview.log 2>&1 &
+          npx --yes wrangler@4 dev --remote --config azenka-hi-adapter/wrangler.json --port 8787 --show-interactive-dev-session=false > /tmp/azenka-hi-preview.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           READY=0
@@ -64,16 +68,19 @@ jobs:
             sleep 2
           done
           if [ "$READY" -ne 1 ]; then echo 'REMOTE_PREVIEW_UNAVAILABLE; no CMS changes made'; exit 1; fi
-          HTTP_STATUS=$(curl -s --max-time 20 -o /dev/null -w "%{http_code}" "http://127.0.0.1:8787/cdn-cgi/local/scheduled?cron=0+0+*+*+*" || true)
-          echo "SCHEDULE_SIMULATION_HTTP_STATUS=$HTTP_STATUS"
-          sleep 5
-          if grep -q 'AZENKA HI read-only schedule check succeeded; future_queued=' /tmp/azenka-hi-preview.log; then
-            grep 'AZENKA HI read-only schedule check succeeded; future_queued=' /tmp/azenka-hi-preview.log | sed -E 's/^.*(AZENKA HI read-only schedule check succeeded; future_queued=[0-9]+).*$/\1/' | tail -1
-            echo 'CMS_ACCESS_SMOKE=PASSED' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'CMS_ACCESS_SMOKE=NOT_CONFIRMED; no CMS changes'
-            for keyword in 'AZENKA HI schedule check failed' 'Could not' 'Error' 'error' 'failed' 'Remote' 'remote' 'scheduled' 'secret' 'unsupported'; do
-              if grep -q "$keyword" /tmp/azenka-hi-preview.log; then echo "PREVIEW_DIAGNOSTIC_FLAG=${keyword// /_}"; fi
-            done
-            exit 1
-          fi
+          NONCE=$(cat /tmp/azenka-hi-smoke-nonce)
+          HTTP_STATUS=$(curl -s --max-time 30 -H "X-Azenka-Probe: $NONCE" -o /tmp/azenka-hi-response.json -w "%{http_code}" http://127.0.0.1:8787/ || true)
+          echo "CMS_SMOKE_HTTP_STATUS=$HTTP_STATUS"
+          node --input-type=module <<'NODE'
+          import {readFileSync,appendFileSync} from 'node:fs';
+          const status=process.env.TEST_STATUS||'';
+          let data=null;
+          try{data=JSON.parse(readFileSync('/tmp/azenka-hi-response.json','utf8'));}catch{}
+          if(data?.ok===true&&Number.isSafeInteger(data.futureQueued)){
+            console.log('CMS_ACCESS_SMOKE=PASSED; future_queued='+data.futureQueued);
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY,'CMS authenticated read: passed; future queued='+data.futureQueued+'\\n');
+          } else {
+            console.log('CMS_ACCESS_SMOKE=FAILED; category='+String(data?.category||'preview_unavailable').slice(0,45));
+            process.exitCode=1;
+          }
+          NODE
