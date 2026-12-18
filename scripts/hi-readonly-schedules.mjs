@@ -57,6 +57,10 @@ const totalFuture = await sql("SELECT COUNT(*) AS count FROM schedules WHERE sta
 const credentials = await sql("SELECT active, scopes, COUNT(*) AS count FROM agents GROUP BY active, scopes ORDER BY active");
 const approvals = await sql("SELECT status, COUNT(*) AS count FROM editorial_reviews GROUP BY status ORDER BY status");
 const articles = await sql("SELECT COUNT(*) AS count FROM articles");
+const approvalReadiness = await sql("SELECT COUNT(*) AS count FROM articles a JOIN editorial_reviews r ON r.article_id=a.id AND r.version=a.draft_version WHERE r.status='approved' AND a.published_version IS NULL AND NOT EXISTS (SELECT 1 FROM schedules s WHERE s.article_id=a.id AND s.version=a.draft_version AND s.status='queued')");
+const pendingReviews = await sql("SELECT COUNT(*) AS count FROM articles a JOIN editorial_reviews r ON r.article_id=a.id AND r.version=a.draft_version WHERE r.status='review'");
+const readyTitles = await sql("SELECT a.id, a.draft_version, a.published_version FROM articles a JOIN editorial_reviews r ON r.article_id=a.id AND r.version=a.draft_version WHERE r.status='approved' AND a.published_version IS NULL AND NOT EXISTS (SELECT 1 FROM schedules s WHERE s.article_id=a.id AND s.version=a.draft_version AND s.status='queued') ORDER BY a.updated_at DESC LIMIT 20");
+
 
 const n = Number(totalFuture[0]?.count);
 if (!Number.isSafeInteger(n) || n < 0) throw new Error('Could not validate future count');
@@ -76,6 +80,9 @@ const report = [
   '- Future queued schedules: **' + n + '/7 target**',
   '- All schedule statuses: ' + statuses.map(x => String(x.status) + '=' + Number(x.count)).join(', '),
   '- Articles total: '+Number(articles[0]?.count??0),
+  '- Approved current-version unpublished articles not queued: '+Number(approvalReadiness[0]?.count??0),
+  '- Current-version articles in review: '+Number(pendingReviews[0]?.count??0),
+  '- Approved unpublished candidate IDs (max 20): '+readyTitles.map(x=>String(x.id)+'@v'+Number(x.draft_version)).join(', '),
   '- Agent credentials (counts by scopes, no token values): '+credentials.map(x=>'active='+x.active+' scopes='+String(x.scopes).replace(/[^a-zA-Z0-9\[\]", ]/g,'')+' count='+Number(x.count)).join('; '),
   '- Review statuses: '+approvals.map(x=>String(x.status)+'='+Number(x.count)).join(', '),
   '- Writes to CMS/D1: **none**',
@@ -90,4 +97,4 @@ const report = [
   n > safeRows.length ? 'Additional future entries omitted from table; count remains exact.' : '',
 ];
 appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.join('\n') + '\n');
-console.log('Read-only audit succeeded; future queued count=' + n + '; articles='+Number(articles[0]?.count??0)+'; active_agent_count='+credentials.filter(x=>Number(x.active)===1).reduce((sum,x)=>sum+Number(x.count),0)+'; active_scope_groups='+credentials.filter(x=>Number(x.active)===1).map(x=>String(x.scopes).replace(/[^a-zA-Z0-9\[\]", ]/g,'')).join('|')+'; review_statuses='+approvals.map(x=>String(x.status)+'='+Number(x.count)).join(',')+'.');
+console.log('Read-only audit succeeded; future queued count=' + n + '; articles='+Number(articles[0]?.count??0)+'; active_agent_count='+credentials.filter(x=>Number(x.active)===1).reduce((sum,x)=>sum+Number(x.count),0)+'; active_scope_groups='+credentials.filter(x=>Number(x.active)===1).map(x=>String(x.scopes).replace(/[^a-zA-Z0-9\[\]", ]/g,'')).join('|')+'; review_statuses='+approvals.map(x=>String(x.status)+'='+Number(x.count)).join(',')+'; approved_unpublished_not_queued='+Number(approvalReadiness[0]?.count??0)+'; pending_review_current='+Number(pendingReviews[0]?.count??0)+'.');
