@@ -90,4 +90,4 @@ const report = [
   n > safeRows.length ? 'Additional future entries omitted from table; count remains exact.' : '',
 ];
 appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.join('\n') + '\n');
-console.log('Read-only audit succeeded; future queued count=' + n + '. See private job summary for schedule IDs.');
+console.log('Read-only audit succeeded; future queued count=' + n + '; articles='+Number(articles[0]?.count??0)+'; active_agent_count='+credentials.filter(x=>Number(x.active)===1).reduce((sum,x)=>sum+Number(x.count),0)+'; active_scope_groups='+credentials.filter(x=>Number(x.active)===1).map(x=>String(x.scopes).replace(/[^a-zA-Z0-9\[\]", ]/g,'')).join('|')+'; review_statuses='+approvals.map(x=>String(x.status)+'='+Number(x.count)).join(',')+'.');
