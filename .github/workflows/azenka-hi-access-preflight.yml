@@ -2,7 +2,7 @@ name: Azenka HI Access readiness — read-only preflight
 on:
   push:
     branches: [work/azenka-hi-access-preflight-20261218]
-    paths: [.github/workflows/azenka-hi-access-preflight.yml]
+    paths: [.github/workflows/azenka-hi-access-preflight.yml, scripts/azenka-hi-access-preflight.mjs]
   workflow_dispatch:
 permissions:
   contents: read
