@@ -1,0 +1,26 @@
+name: AZENKA HI — enable vaulted schedules credential
+on:
+  push:
+    branches: [work/azenka-hi-schedules-access-policy-20261218]
+    paths: [.github/workflows/azenka-hi-enable-service-token.yml]
+permissions:
+  contents: read
+concurrency:
+  group: azenka-hi-enable-service-token
+  cancel-in-progress: false
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
+      AZENKA_SECRETS_STORE_TOKEN: ${{ secrets.AZENKA_SECRETS_STORE_TOKEN }}
+      CLOUDFLARE_ACCESS_API_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_API_TOKEN }}
+      AZENKA_APPROVAL: AZENKA_HI_APPROVED_20261218
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/azenka-hi-enable-service-token.mjs
+      - run: node scripts/azenka-hi-enable-service-token.mjs
