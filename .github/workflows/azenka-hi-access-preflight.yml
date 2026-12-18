@@ -1,0 +1,29 @@
+name: Azenka HI Access readiness — read-only preflight
+on:
+  push:
+    branches: [work/azenka-hi-access-preflight-20261218]
+    paths: [.github/workflows/azenka-hi-access-preflight.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: azenka-hi-access-readonly
+  cancel-in-progress: false
+jobs:
+  check:
+    name: Inspect Access app and secret-storage capability
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b81896777d206a2239625d9cf2e8a40b
+      CLOUDFLARE_ACCESS_API_TOKEN: ${{ secrets.CLOUDFLARE_ACCESS_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax
+        run: node --check scripts/azenka-hi-access-preflight.mjs
+      - name: Read existing Access configuration and Secrets Store metadata
+        run: node scripts/azenka-hi-access-preflight.mjs
