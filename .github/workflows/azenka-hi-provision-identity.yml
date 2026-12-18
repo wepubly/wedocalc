@@ -2,7 +2,7 @@ name: AZENKA HI — provision disabled identity into Secrets Store
 on:
   push:
     branches: [work/azenka-hi-service-identity-20261218]
-    paths: [.github/workflows/azenka-hi-provision-identity.yml]
+    paths: [.github/workflows/azenka-hi-provision-identity.yml, scripts/azenka-hi-provision-identity.mjs]
 permissions:
   contents: read
 concurrency:
